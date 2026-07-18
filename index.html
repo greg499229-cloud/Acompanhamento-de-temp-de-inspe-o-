@@ -102,6 +102,14 @@
             color: white;
             margin-top: 5px;
         }
+        .btn-clear {
+            grid-column: span 2;
+            background-color: #555;
+            color: #ccc;
+            margin-top: 5px;
+            font-size: 14px;
+            padding: 8px;
+        }
 
         button:active { filter: brightness(0.8); }
 
@@ -141,28 +149,69 @@
         <textarea id="obs" rows="3" placeholder="Ex: Aguardando reposicionamento para abastecimento"></textarea>
     </div>
 
+    <!-- Campo extra que aparece apenas após a finalização para permitir ajustes manuais -->
+    <div class="form-group" id="tempo-container" style="display: none;">
+        <label for="tempo-ajustado" style="color: var(--accent-color);">⏱️ Ajustar Tempo (Opcional)</label>
+        <input type="text" id="tempo-ajustado" placeholder="Ex: 1h 45min">
+    </div>
+
     <div class="btn-group">
         <button class="btn-start" onclick="iniciarRegistro()">✅ Iniciar</button>
         <button class="btn-end" onclick="finalizarRegistro()">❌ Finalizar</button>
         <button class="btn-copy" onclick="copiarTexto()">📋 Copiar Texto</button>
         <button class="btn-whatsapp" onclick="enviarWhatsApp()">🟢 Enviar via WhatsApp</button>
+        <button class="btn-clear" onclick="limparDados()">🔄 Resetar Campos</button>
     </div>
 
     <div id="output" class="output-box">O relatório gerado aparecerá aqui...</div>
 </div>
 
 <script>
-    let dadosRegistro = {
+    let dadosRegistro = JSON.parse(localStorage.getItem('dadosManutencao')) || {
         locomotiva: '',
         plano: '',
         inicio: '',
         fim: '',
         inicioTime: null,
-        obs: ''
+        tempo: '',
+        obs: '',
+        finalizado: false
     };
+
+    window.onload = function() {
+        if (dadosRegistro.locomotiva) {
+            document.getElementById('locomotiva').value = dadosRegistro.locomotiva;
+            document.getElementById('plano').value = dadosRegistro.plano;
+            document.getElementById('obs').value = dadosRegistro.obs;
+            
+            if (dadosRegistro.finalizado) {
+                document.getElementById('tempo-container').style.display = 'block';
+                document.getElementById('tempo-ajustado').value = dadosRegistro.tempo;
+            }
+            atualizarEspelho(dadosRegistro.finalizado);
+        }
+    };
+
+    // Monitora as alterações nas observações em tempo real
+    document.getElementById('obs').addEventListener('input', function() {
+        dadosRegistro.obs = this.value;
+        salvarNoLocalStorage();
+        atualizarEspelho(dadosRegistro.finalizado);
+    });
+
+    // Monitora as alterações manuais feitas no campo de tempo
+    document.getElementById('tempo-ajustado').addEventListener('input', function() {
+        dadosRegistro.tempo = this.value;
+        salvarNoLocalStorage();
+        atualizarEspelho(true);
+    });
 
     function formatarHora(data) {
         return data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function salvarNoLocalStorage() {
+        localStorage.setItem('dadosManutencao', JSON.stringify(dadosRegistro));
     }
 
     function iniciarRegistro() {
@@ -172,10 +221,16 @@
         dadosRegistro.locomotiva = loco;
         dadosRegistro.plano = document.getElementById('plano').value;
         dadosRegistro.obs = document.getElementById('obs').value;
-        dadosRegistro.inicioTime = new Date();
-        dadosRegistro.inicio = formatarHora(dadosRegistro.inicioTime);
+        dadosRegistro.inicioTime = new Date().toISOString(); 
+        dadosRegistro.inicio = formatarHora(new Date());
         dadosRegistro.fim = ''; 
+        dadosRegistro.tempo = '';
+        dadosRegistro.finalizado = false;
 
+        document.getElementById('tempo-container').style.display = 'none';
+        document.getElementById('tempo-ajustado').value = '';
+
+        salvarNoLocalStorage();
         atualizarEspelho();
     }
 
@@ -185,24 +240,31 @@
         const fimTime = new Date();
         dadosRegistro.fim = formatarHora(fimTime);
         dadosRegistro.obs = document.getElementById('obs').value;
+        dadosRegistro.finalizado = true;
 
-        // Cálculo de tempo decorrido
-        const diffMs = fimTime - dadosRegistro.inicioTime;
+        // Cálculo automático inicial
+        const diffMs = fimTime - new Date(dadosRegistro.inicioTime);
         const diffMin = Math.round(diffMs / 60000);
-        
         const horas = Math.floor(diffMin / 60);
         const minutos = diffMin % 60;
         dadosRegistro.tempo = `${horas}h ${minutos}min`;
 
+        // Torna o campo de tempo visível e preenche com o valor calculado
+        document.getElementById('tempo-container').style.display = 'block';
+        document.getElementById('tempo-ajustado').value = dadosRegistro.tempo;
+
+        salvarNoLocalStorage();
         atualizarEspelho(true);
     }
 
     function atualizarEspelho(finalizado = false) {
+        if (!dadosRegistro.locomotiva) return;
+        
         let texto = `🚂 Locomotiva: ${dadosRegistro.locomotiva}\n`;
         texto += `📝 Plano: ${dadosRegistro.plano}\n`;
         texto += `✅ Início: ${dadosRegistro.inicio}\n`;
         texto += `❌ Fim: ${dadosRegistro.fim || 'Em andamento...'}\n`;
-        if (finalizado) {
+        if (finalizado || dadosRegistro.tempo) {
             texto += `⏱️ Tempo: ${dadosRegistro.tempo}\n`;
         }
         texto += `Observação: ${dadosRegistro.obs || 'Nenhuma.'}`;
@@ -226,6 +288,19 @@
         const textoCodificado = encodeURIComponent(texto);
         const urlWhatsapp = `https://api.whatsapp.com/send?text=${textoCodificado}`;
         window.open(urlWhatsapp, '_blank');
+    }
+
+    function limparDados() {
+        if (confirm("Deseja realmente limpar o registro atual? Isso apagará os dados salvos.")) {
+            localStorage.removeItem('dadosManutencao');
+            dadosRegistro = { locomotiva: '', plano: '', inicio: '', fim: '', inicioTime: null, tempo: '', obs: '', finalizado: false };
+            document.getElementById('locomotiva').value = '';
+            document.getElementById('plano').value = 'IS';
+            document.getElementById('obs').value = '';
+            document.getElementById('tempo-ajustado').value = '';
+            document.getElementById('tempo-container').style.display = 'none';
+            document.getElementById('output').innerText = 'O relatório gerado aparecerá aqui...';
+        }
     }
 </script>
 
