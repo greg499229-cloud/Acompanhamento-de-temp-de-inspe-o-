@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Locomotivas</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --accent-color: #ffd700;
+            --success-color: #2ecc71;
+            --danger-color: #e74c3c;
+            --whatsapp-color: #25D366;
+            --border-color: #333333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            border: 1px solid var(--border-color);
+        }
+
+        h2 {
+            text-align: center;
+            margin-top: 0;
+            color: var(--accent-color);
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            box-sizing: border-box;
+            background-color: #2a2a2a;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: white;
+            font-size: 16px;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 14px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-start { background-color: var(--success-color); color: white; }
+        .btn-end { background-color: var(--danger-color); color: white; }
+        .btn-copy { 
+            grid-column: span 2; 
+            background-color: #444; 
+            color: white;
+            margin-top: 5px;
+        }
+        .btn-whatsapp {
+            grid-column: span 2;
+            background-color: var(--whatsapp-color);
+            color: white;
+            margin-top: 5px;
+        }
+
+        button:active { filter: brightness(0.8); }
+
+        .output-box {
+            margin-top: 25px;
+            background: #111;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px dashed var(--accent-color);
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🚂 Registro de Manutenção</h2>
+    
+    <div class="form-group">
+        <label for="locomotiva">Número da Locomotiva</label>
+        <input type="number" id="locomotiva" placeholder="Ex: 2002">
+    </div>
+
+    <div class="form-group">
+        <label for="plano">Plano de Manutenção</label>
+        <select id="plano">
+            <option value="IS">IS (Otimizada)</option>
+            <option value="IC">IC (Completa)</option>
+            <option value="Corretiva">Corretiva</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="obs">Observação / Status</label>
+        <textarea id="obs" rows="3" placeholder="Ex: Aguardando reposicionamento para abastecimento"></textarea>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-start" onclick="iniciarRegistro()">✅ Iniciar</button>
+        <button class="btn-end" onclick="finalizarRegistro()">❌ Finalizar</button>
+        <button class="btn-copy" onclick="copiarTexto()">📋 Copiar Texto</button>
+        <button class="btn-whatsapp" onclick="enviarWhatsApp()">🟢 Enviar via WhatsApp</button>
+    </div>
+
+    <div id="output" class="output-box">O relatório gerado aparecerá aqui...</div>
+</div>
+
+<script>
+    let dadosRegistro = {
+        locomotiva: '',
+        plano: '',
+        inicio: '',
+        fim: '',
+        inicioTime: null,
+        obs: ''
+    };
+
+    function formatarHora(data) {
+        return data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function iniciarRegistro() {
+        const loco = document.getElementById('locomotiva').value;
+        if (!loco) { alert('Por favor, digite o número da locomotiva.'); return; }
+
+        dadosRegistro.locomotiva = loco;
+        dadosRegistro.plano = document.getElementById('plano').value;
+        dadosRegistro.obs = document.getElementById('obs').value;
+        dadosRegistro.inicioTime = new Date();
+        dadosRegistro.inicio = formatarHora(dadosRegistro.inicioTime);
+        dadosRegistro.fim = ''; 
+
+        atualizarEspelho();
+    }
+
+    function finalizarRegistro() {
+        if (!dadosRegistro.inicioTime) { alert('Inicie o registro primeiro!'); return; }
+        
+        const fimTime = new Date();
+        dadosRegistro.fim = formatarHora(fimTime);
+        dadosRegistro.obs = document.getElementById('obs').value;
+
+        // Cálculo de tempo decorrido
+        const diffMs = fimTime - dadosRegistro.inicioTime;
+        const diffMin = Math.round(diffMs / 60000);
+        
+        const horas = Math.floor(diffMin / 60);
+        const minutos = diffMin % 60;
+        dadosRegistro.tempo = `${horas}h ${minutos}min`;
+
+        atualizarEspelho(true);
+    }
+
+    function atualizarEspelho(finalizado = false) {
+        let texto = `🚂 Locomotiva: ${dadosRegistro.locomotiva}\n`;
+        texto += `📝 Plano: ${dadosRegistro.plano}\n`;
+        texto += `✅ Início: ${dadosRegistro.inicio}\n`;
+        texto += `❌ Fim: ${dadosRegistro.fim || 'Em andamento...'}\n`;
+        if (finalizado) {
+            texto += `⏱️ Tempo: ${dadosRegistro.tempo}\n`;
+        }
+        texto += `Observação: ${dadosRegistro.obs || 'Nenhuma.'}`;
+
+        document.getElementById('output').innerText = texto;
+    }
+
+    function copiarTexto() {
+        const texto = document.getElementById('output').innerText;
+        if (texto.includes('aparecerá aqui')) { alert('Gere um registro primeiro!'); return; }
+        
+        navigator.clipboard.writeText(texto).then(() => {
+            alert('Copiado para a área de transferência!');
+        });
+    }
+
+    function enviarWhatsApp() {
+        const texto = document.getElementById('output').innerText;
+        if (texto.includes('aparecerá aqui')) { alert('Gere um registro primeiro!'); return; }
+
+        const textoCodificado = encodeURIComponent(texto);
+        const urlWhatsapp = `https://api.whatsapp.com/send?text=${textoCodificado}`;
+        window.open(urlWhatsapp, '_blank');
+    }
+</script>
+
+</body>
+</html>
